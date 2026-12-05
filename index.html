@@ -28,7 +28,8 @@ textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--li
 <body>
 <main>
 <h1>Registro de desossa</h1>
-<div class="tot">Código desta desossa: <b id="cod"></b></div>
+<div class="tot">Mercado: <b id="empnome"></b><br>Código desta desossa: <b id="cod"></b></div>
+<div class="tot" id="setup" style="display:none"><label for="emp">Nome do mercado (só na primeira vez)</label><input id="emp" placeholder="ex.: Mercado Exemplo"><button type="button" onclick="defEmp()">Salvar mercado</button></div>
 <p>Pese tudo em kg. Nos cortes que saíram em mais de uma etiqueta, some com + (ex.: 3,2+2,1). No fim, toque em <b>Enviar pelo WhatsApp</b> e mande também a foto de todas as etiquetas.</p>
 
 <h2>A peça</h2>
@@ -87,23 +88,29 @@ document.querySelectorAll('.perda').forEach(i=>{const v=r3(num(i.value));if(v)c.
 function calc(){atualizar();const c=dados();const v=c.filter(x=>!x[1]).reduce((a,x)=>a+x[2],0),p=c.filter(x=>x[1]).reduce((a,x)=>a+x[2],0);const w=num($('peso').value);
 $('tot').innerHTML='Cortes: <b>'+fmt(v)+' kg</b> · Perda pesada: <b>'+fmt(p)+' kg</b>'+(w?'<br>Soma '+fmt(v+p)+' kg de '+fmt(w)+' kg da peça ('+fmt((v+p)/w*100,1)+'%)'+((v+p)>w*1.001?' <span class="bad">passou do peso da peça, confira</span>':(v+p)<w*.85?' <span class="bad">faltam '+fmt(w-v-p)+' kg, é osso não pesado?</span>':' <span class="ok">ok</span>'):'')}
 function msg(){const c=dados();const h=$('peca').value+' | '+$('forn').value+(($('nf').value)?' NF '+$('nf').value:'')+' | '+($('data').value||'sem data')+' | '+($('resp').value||'sem nome');
-const L=['DESOSSA '+COD+' | '+h,'Peças: '+$('qtd').value+' | Peso da peça: '+($('peso').value||'não pesou')+' kg'];
+const L=['DESOSSA '+COD+' | '+EMP+' | '+h,'Peças: '+$('qtd').value+' | Peso da peça: '+($('peso').value||'não pesou')+' kg'];
 c.forEach(x=>L.push((x[1]?'PERDA ':'')+x[0]+': '+fmt(x[2])+' kg'));if($('obs').value)L.push('Obs: '+$('obs').value);
-const j={v:1,i:COD,p:$('peca').value,d:$('data').value,r:$('resp').value,q:num($('peso').value),o:$('obs').value,c:c};
+const j={v:1,i:COD,e:EMP,p:$('peca').value,d:$('data').value,r:$('resp').value,q:num($('peso').value),o:$('obs').value,c:c};
 L.push('','DES1:'+btoa(unescape(encodeURIComponent(JSON.stringify(j))))+':FIM');return L.join('\n')}
 function atualizar(){try{const m=msg();$('prev').value=m;$('wa').href='https://wa.me/?text='+encodeURIComponent(m)}catch(e){$('st').textContent='Erro: '+e.message}}
-function checar(){if(!dados().length){$('st').textContent='Preencha pelo menos um corte.';return false}
+function checar(){if(!EMP){$('st').textContent='Informe o nome do mercado no topo da página.';return false}if(!dados().length){$('st').textContent='Preencha pelo menos um corte.';return false}
 atualizar();marcarEnviado();$('st').textContent='Abrindo o WhatsApp. Escolha a conversa do Paulo, envie e mande também a foto das etiquetas.';return true}
-async function copiar(){if(!dados().length){$('st').textContent='Preencha pelo menos um corte.';return}
+async function copiar(){if(!EMP){$('st').textContent='Informe o nome do mercado no topo da página.';return}if(!dados().length){$('st').textContent='Preencha pelo menos um corte.';return}
 atualizar();const t=$('prev');t.select();t.setSelectionRange(0,99999);let ok=false;
 try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(e2){}}
 if(ok)marcarEnviado();$('st').textContent=ok?'Copiado. Cole no WhatsApp.':'Texto selecionado abaixo: toque e segure para copiar.'}
 // Código = D-DDMMAA-N; o contador fica só neste celular (localStorage) e sobe a cada desossa enviada.
 const hoje=new Date(),DIA=String(hoje.getDate()).padStart(2,'0')+String(hoje.getMonth()+1).padStart(2,'0')+String(hoje.getFullYear()%100).padStart(2,'0');
-let ST={};try{ST=JSON.parse(localStorage.getItem('dsx'))||{}}catch(e){}
+// Mercado: vem do link (?empresa=Nome) e fica lembrado no celular; sem isso, pede o nome uma vez.
+let EMP=(new URLSearchParams(location.search).get('empresa')||'').trim();
+try{if(EMP)localStorage.setItem('dsx_emp',EMP);else EMP=localStorage.getItem('dsx_emp')||''}catch(e){}
+function defEmp(){const v=$('emp').value.trim();if(!v)return;try{localStorage.setItem('dsx_emp',v)}catch(e){}location.reload()}
+$('empnome').textContent=EMP||'(não informado)';if(!EMP)$('setup').style.display='block';
+const CHAVE='dsx:'+EMP.toLowerCase();
+let ST={};try{ST=JSON.parse(localStorage.getItem(CHAVE))||{}}catch(e){}
 let N=ST.d===DIA?(ST.sent?ST.n+1:ST.n):1;
 const COD='D-'+DIA+'-'+N;
-function guardar(sent){try{localStorage.setItem('dsx',JSON.stringify({d:DIA,n:N,sent}))}catch(e){}}
+function guardar(sent){try{localStorage.setItem(CHAVE,JSON.stringify({d:DIA,n:N,sent}))}catch(e){}}
 function marcarEnviado(){guardar(true);$('nova').style.display='block'}
 function nova(){guardar(true);location.reload()}
 guardar(false);$('cod').textContent=COD;
