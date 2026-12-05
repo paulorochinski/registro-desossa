@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registro de desossa</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1c2230;--mut:#5d6677;--card:#fff;--line:#c9cfda;--acc:#1a6b4a;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#12151b;--fg:#e8ebf1;--mut:#9aa3b5;--card:#1a1f29;--line:#2c3342;--acc:#5fcf9d;--bad:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.4 system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:14px 12px 60px}
+h1{font-size:24px;margin:4px 0}h2{font-size:18px;margin:22px 0 6px;border-bottom:2px solid var(--acc);padding-bottom:3px}
+p{color:var(--mut);margin:4px 0 10px;font-size:15px}
+label{display:block;font-weight:600;margin:10px 0 3px}
+input,select{width:100%;box-sizing:border-box;padding:11px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit}
+.row{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin:6px 0}
+.row span{font-weight:600}
+.tot{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:12px 0;font-size:16px}
+button{width:100%;padding:14px;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;margin:6px 0}
+button.sec{background:transparent;color:var(--acc)}
+a.btn{display:block;box-sizing:border-box;text-align:center;text-decoration:none;padding:14px;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:10px;font-weight:700;margin:6px 0}
+textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:14px/1.3 ui-monospace,monospace}
+@media(prefers-color-scheme:dark){button,a.btn{color:#10221a}button.sec{color:var(--acc)}}
+.bad{color:var(--bad);font-weight:700}.ok{color:var(--acc);font-weight:700}
+#st{font-weight:700;color:var(--acc);min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+<h1>Registro de desossa</h1>
+<p>Pese tudo em kg. Nos cortes que saíram em mais de uma etiqueta, some com + (ex.: 3,2+2,1). No fim, toque em <b>Enviar pelo WhatsApp</b> e mande também a foto de todas as etiquetas.</p>
+
+<h2>A peça</h2>
+<label>Tipo de compra</label>
+<select id="peca" onchange="montar()">
+<option value="dianteiro">Dianteiro</option>
+<option value="traseiro">Traseiro</option>
+<option value="meia vaca">Meia vaca (dianteiro + traseiro)</option>
+<option value="corte avulso">Corte avulso (só costela, só bisteca, só coxão mole etc.)</option>
+</select>
+<label>Fornecedor</label>
+<select id="forn"><option>Frigobom</option><option>Frigolíder</option><option>Outro</option></select>
+<label>Número da nota (se souber)</label><input id="nf" inputmode="numeric">
+<label>Data da desossa</label><input id="data" type="date">
+<label>Quem desossou</label><input id="resp">
+<label>Peso da peça inteira antes de desossar (kg)</label><input id="peso" inputmode="decimal" oninput="calc()" placeholder="peso da etiqueta do frigorífico ou da balança">
+<label>Quantas peças?</label><input id="qtd" inputmode="numeric" value="1">
+
+<h2>Cortes (peso em kg)</h2>
+<div id="cortes"></div>
+<button class="sec" type="button" onclick="addCorte('')">+ outro corte</button>
+
+<h2>Osso e perda (pese se puder)</h2>
+<div class="row"><span>Osso/sebo descartado</span><input class="p perda" data-n="Osso/sebo" inputmode="decimal" oninput="calc()"></div>
+<div class="row"><span>Osso da canela sem venda</span><input class="p perda" data-n="Osso canela" inputmode="decimal" oninput="calc()"></div>
+<div class="row"><span>Diversos</span><input class="p perda" data-n="Diversos" inputmode="decimal" oninput="calc()"></div>
+
+<label>Observação</label><input id="obs" placeholder="ex.: osso não pesado, etiqueta repetida">
+<div class="tot" id="tot"></div>
+
+<a id="wa" class="btn" href="https://wa.me/?text=" target="_blank" rel="noopener" onclick="return checar()">Enviar pelo WhatsApp</a>
+<button class="sec" type="button" onclick="copiar()">Se não abrir: copiar a mensagem</button>
+<div id="st" role="status"></div>
+<p>Mensagem que será enviada (se o WhatsApp não abrir, copie este texto e cole na conversa):</p>
+<textarea id="prev" readonly rows="8"></textarea>
+</main>
+<script>
+const CORTES={
+ "dianteiro":["Paleta bov.","Paleta sete k","Costela dianteiro","Músculo c/ osso","Ponta de agulha","Acém c/ osso","Ponta de peito","Carne moída"],
+ "traseiro":["Coxão mole","Coxão duro","Fraldinha","Alcatra","Bisteca","Costela fina","Patinho","Filé mignon","Músculo","Picanha","Carne moída"],
+ "corte avulso":["Costela","Bisteca","Coxão mole"]
+};
+CORTES["meia vaca"]=[...CORTES.dianteiro.map(c=>"D: "+c),...CORTES.traseiro.map(c=>"T: "+c)];
+const $=id=>document.getElementById(id);
+const num=s=>{s=String(s||'').trim();if(!s)return 0;return s.split('+').reduce((a,p)=>{const v=parseFloat(p.trim().replace(',','.'));return a+(isNaN(v)?0:v)},0)};
+const r3=v=>Math.round(v*1000)/1000;
+const fmt=(v,d=3)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+function addCorte(n){const d=document.createElement('div');d.className='row';
+d.innerHTML='<span></span><input class="p corte" inputmode="decimal" oninput="calc()">';
+const s=d.firstChild;if(n){s.textContent=n;d.lastChild.dataset.n=n}else{s.innerHTML='<input placeholder="nome do corte" oninput="this.closest(\'.row\').lastChild.dataset.n=this.value">'}
+$('cortes').appendChild(d)}
+function montar(){$('cortes').innerHTML='';CORTES[$('peca').value].forEach(addCorte);calc()}
+function dados(){const c=[];document.querySelectorAll('.corte').forEach(i=>{const v=r3(num(i.value));if(v&&i.dataset.n)c.push([i.dataset.n,0,v])});
+document.querySelectorAll('.perda').forEach(i=>{const v=r3(num(i.value));if(v)c.push([i.dataset.n,1,v])});return c}
+function calc(){atualizar();const c=dados();const v=c.filter(x=>!x[1]).reduce((a,x)=>a+x[2],0),p=c.filter(x=>x[1]).reduce((a,x)=>a+x[2],0);const w=num($('peso').value);
+$('tot').innerHTML='Cortes: <b>'+fmt(v)+' kg</b> · Perda pesada: <b>'+fmt(p)+' kg</b>'+(w?'<br>Soma '+fmt(v+p)+' kg de '+fmt(w)+' kg da peça ('+fmt((v+p)/w*100,1)+'%)'+((v+p)>w*1.001?' <span class="bad">passou do peso da peça, confira</span>':(v+p)<w*.85?' <span class="bad">faltam '+fmt(w-v-p)+' kg, é osso não pesado?</span>':' <span class="ok">ok</span>'):'')}
+function msg(){const c=dados();const h=$('peca').value+' | '+$('forn').value+(($('nf').value)?' NF '+$('nf').value:'')+' | '+($('data').value||'sem data')+' | '+($('resp').value||'sem nome');
+const L=['DESOSSA '+h,'Peças: '+$('qtd').value+' | Peso da peça: '+($('peso').value||'não pesou')+' kg'];
+c.forEach(x=>L.push((x[1]?'PERDA ':'')+x[0]+': '+fmt(x[2])+' kg'));if($('obs').value)L.push('Obs: '+$('obs').value);
+const j={v:1,p:$('peca').value,d:$('data').value,r:$('resp').value,q:num($('peso').value),o:$('obs').value,c:c};
+L.push('','DES1:'+btoa(unescape(encodeURIComponent(JSON.stringify(j))))+':FIM');return L.join('\n')}
+function atualizar(){try{const m=msg();$('prev').value=m;$('wa').href='https://wa.me/?text='+encodeURIComponent(m)}catch(e){$('st').textContent='Erro: '+e.message}}
+function checar(){if(!dados().length){$('st').textContent='Preencha pelo menos um corte.';return false}
+atualizar();$('st').textContent='Abrindo o WhatsApp. Escolha a conversa do Paulo, envie e mande também a foto das etiquetas.';return true}
+async function copiar(){if(!dados().length){$('st').textContent='Preencha pelo menos um corte.';return}
+atualizar();const t=$('prev');t.select();t.setSelectionRange(0,99999);let ok=false;
+try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(e2){}}
+$('st').textContent=ok?'Copiado. Cole no WhatsApp.':'Texto selecionado abaixo: toque e segure para copiar.'}
+$('data').valueAsDate=new Date();montar();
+</script>
+</body>
+</html>
